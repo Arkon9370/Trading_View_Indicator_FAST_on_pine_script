@@ -1,0 +1,682 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Za_Warudo
+//@version=4
+
+study(title="FAST", overlay=false)
+
+///////////////////////////////////////VWAP//////////////////////////////////////////////////////
+
+ishours = (timeframe.period=='60' or timeframe.period=='120' or timeframe.period=='180' or timeframe.period=='240') ? true : false
+defaultTimeFrame = timeframe.isminutes ? "D" : 
+   timeframe.isintraday ? "W" : timeframe.isdaily ? "M" : timeframe.isweekly ? "3M" : "12M"
+inputTimeFrame = ishours ? "W" : "Default"
+chosenTimeFrame = inputTimeFrame == "Default" ? defaultTimeFrame : inputTimeFrame
+
+f_vwap(anc,per,iyear,imon,iday,ihour,imin)=>
+    imp = timestamp(iyear,imon,iday,ihour,imin) == time
+    start = anc?security(syminfo.tickerid,per,time,barmerge.gaps_off, barmerge.lookahead_on):security(syminfo.tickerid,timeframe.period,time,barmerge.gaps_off, barmerge.lookahead_on)
+    newSession = anc?iff(change(start), 1, 0):iff(change(start) and imp, 1, 0)
+    vwapsum = hlc3*volume
+    vwapsum := barstate.isnew?newSession?vwapsum:vwapsum+vwapsum[1]:vwapsum[1]
+    volumesum = volume
+    volumesum := barstate.isnew?newSession?volumesum:volumesum+volumesum[1]:volumesum[1]
+    myvwap = vwapsum/volumesum
+    [myvwap]
+
+vanc = true
+
+vYear = 2019 
+vMonth = 1 
+vDay = 1 
+vHour = 9 
+vMinute = 15 
+
+sper = chosenTimeFrame 
+
+[vwap_value] = f_vwap(vanc,sper,vYear,vMonth,vDay,vHour,vMinute)
+
+//vwap_result = iff(close==vwap_value,0,iff(close>vwap_value,iff(vwap_value<close<=vwap_value+vwap_value*0.01,100,iff(vwap_value+vwap_value*0.01<close<=vwap_value+vwap_value*0.025,85,iff(vwap_value+vwap_value*0.025<close<=vwap_value+vwap_value*0.05,70,iff(vwap_value+vwap_value*0.05<close<=vwap_value+vwap_value*0.075,55,iff(vwap_value+vwap_value*0.075<close<=vwap_value+vwap_value*0.1,40,iff(vwap_value+vwap_value*0.100<close<=vwap_value+vwap_value*0.150,25,iff(vwap_value+vwap_value*0.150<close<=vwap_value+vwap_value*0.200,10,0))))))),iff(vwap_value-vwap_value*0.01<=close<vwap_value,-100,iff(vwap_value-vwap_value*0.025<=close<vwap_value-vwap_value*0.01,-85,iff(vwap_value-vwap_value*0.05<=close<vwap_value-vwap_value*0.025,-70,iff(vwap_value-vwap_value*0.075<=close<vwap_value-vwap_value*0.05,-55,iff(vwap_value-vwap_value*0.1<=close<vwap_value-vwap_value*0.075,-40,iff(vwap_value-vwap_value*0.15<=close<vwap_value-vwap_value*0.1,-25,iff(vwap_value-vwap_value*0.2<=close<vwap_value-vwap_value*0.1,-10,0)))))))))
+
+vwap_result = iff(close==vwap_value,0,iff(close>vwap_value,iff(close>vwap_value*1.20,5,iff(close>vwap_value*1.15,10,iff(close>vwap_value*1.10,25,iff(close>vwap_value*1.075,40,iff(close>vwap_value*1.05,55,iff(close>vwap_value*1.025,70,iff(close>vwap_value*1.01,85,100))))))),iff(close<vwap_value*0.80,-5,iff(close<vwap_value*0.85,-10,iff(close<vwap_value*0.90,-25,iff(close<vwap_value*0.925,-40,iff(close<vwap_value*0.95,-55,iff(close<vwap_value*0.975,-70,iff(close<vwap_value*0.99,-85,-100)))))))))
+
+///////////////////////////////////////CPR//////////////////////////////////////////////////////
+
+ishours2 = (timeframe.period=='60' or timeframe.period=='120' or timeframe.period=='180' or timeframe.period=='240') ? true : false
+
+defaultTimeFrame2 = timeframe.isminutes ? "D" : 
+   timeframe.isintraday ? "W" : timeframe.isdaily ? "M" : timeframe.isweekly ? "3M" : "12M"
+inputTimeFrame2 = ishours ? "W" : "Default"
+chosenTimeFrame2 = inputTimeFrame2 == "Default" ? defaultTimeFrame2 : inputTimeFrame2
+
+getSeriesD(e) =>
+    security(syminfo.tickerid, chosenTimeFrame2, e, lookahead=barmerge.lookahead_on)
+
+Hd = getSeriesD(high[1])
+Ld = getSeriesD(low[1])
+Cd = getSeriesD(close[1])
+
+// Main Pivot
+Pd = (Hd + Ld + Cd) / 3
+BCd = (Hd + Ld) / 2
+TCd = (Pd - BCd) + Pd
+
+//CPR result
+//cpr_result = iff(close>=BCd and close<=TCd,0,iff(close>Pd,iff(TCd<close<=TCd+TCd*0.01,100,iff(TCd+TCd*0.01<close<=TCd+TCd*0.025,85,iff(TCd+TCd*0.025<close<=TCd+TCd*0.05,70,iff(TCd+TCd*0.05<close<=TCd+TCd*0.075,55,iff(TCd+TCd*0.075<close<=TCd+TCd*0.1,40,iff(TCd+TCd*0.100<close<=TCd+TCd*0.150,25,iff(TCd+TCd*0.150<close<=TCd+TCd*0.200,10,0))))))),iff(BCd-BCd*0.01<=close<BCd,-100,iff(BCd-BCd*0.025<=close<BCd-BCd*0.01,-85,iff(BCd-BCd*0.05<=close<BCd-BCd*0.025,-70,iff(BCd-BCd*0.075<=close<BCd-BCd*0.05,-55,iff(BCd-BCd*0.1<=close<BCd-BCd*0.075,-40,iff(BCd-BCd*0.15<=close<BCd-BCd*0.1,-25,iff(BCd-BCd*0.2<=close<BCd-BCd*0.1,-10,0)))))))))
+
+//cpr_result = iff(close>=BCd and close<=TCd,0,iff(close>Pd,100,-100))
+cpr_result = iff(close<=TCd and close>=BCd,0,iff(close>Pd,iff(close>TCd*1.20,5,iff(close>TCd*1.15,10,iff(close>TCd*1.10,25,iff(close>TCd*1.075,40,iff(close>TCd*1.05,55,iff(close>TCd*1.025,70,iff(close>TCd*1.01,85,100))))))),iff(close<BCd*0.80,-5,iff(close<BCd*0.85,-10,iff(close<BCd*0.90,-25,iff(close<BCd*0.925,-40,iff(close<BCd*0.95,-55,iff(close<BCd*0.975,-70,iff(close<BCd*0.99,-85,-100)))))))))
+
+///////////////////////////////////////FIBONACCI PIVOTS//////////////////////////////////////////////////////
+
+//Fibonacci Pivots
+dR16 = Pd + ((Hd-Ld)*2.236)
+dR15 = Pd + ((Hd-Ld)*2.000)
+dR14 = Pd + ((Hd-Ld)*1.732)
+dR13 = Pd + ((Hd-Ld)*1.618)
+dR12 = Pd + ((Hd-Ld)*1.500)
+dR11 = Pd + ((Hd-Ld)*1.414)
+dR10 = Pd + ((Hd-Ld)*1.272)
+dR9 = Pd + ((Hd-Ld)*1.130)
+dR8 = Pd + ((Hd-Ld)*1.000)
+dR7 = Pd + ((Hd-Ld)*0.886)
+dR6 = Pd + ((Hd-Ld)*0.786)
+dR5 = Pd + ((Hd-Ld)*0.618)
+dR4 = Pd + ((Hd-Ld)*0.5)
+dR3 = Pd + ((Hd-Ld)*0.382)
+dR2 = Pd + ((Hd-Ld)*0.236)
+dR1 = Pd + ((Hd-Ld)*0.118)
+
+dS16 = Pd - ((Hd-Ld)*2.236)
+dS15 = Pd - ((Hd-Ld)*2.000)
+dS14 = Pd - ((Hd-Ld)*1.732)
+dS13 = Pd - ((Hd-Ld)*1.618)
+dS12 = Pd - ((Hd-Ld)*1.500)
+dS11 = Pd - ((Hd-Ld)*1.414)
+dS10 = Pd - ((Hd-Ld)*1.272)
+dS9 = Pd - ((Hd-Ld)*1.130)
+dS8 = Pd - ((Hd-Ld)*1.000)
+dS7 = Pd - ((Hd-Ld)*0.886)
+dS6 = Pd - ((Hd-Ld)*0.786)
+dS5 = Pd - ((Hd-Ld)*0.618)
+dS4 = Pd - ((Hd-Ld)*0.5)
+dS3 = Pd - ((Hd-Ld)*0.382)
+dS2 = Pd - ((Hd-Ld)*0.236)
+dS1 = Pd - ((Hd-Ld)*0.118)
+
+//Pivot Result
+
+//pivot_result = iff(close==Pd,0,iff(close>Pd,iff(dR1>=close>Pd,0,iff(dR2>=close>dR1,-12.5,iff(dR3>=close>dR2,-25,iff(dR4>=close>dR3,-37.5,iff(dR5>=close>dR4,-50,iff(dR6>=close>dR5,-62.5,iff(dR7>=close>dR6,-75,iff(dR8>=close>dR7,-87.5,iff(dR9>=close>dR8,-100,iff(dR10>=close>dR9,-112.5,iff(dR11>=close>dR10,-125,iff(dR12>=close>dR11,-137.5,iff(dR13>=close>dR12,-150,iff(dR14>=close>dR13,-162.5,iff(dR15>=close>dR14,-175,iff(dR16>=close>dR15,-187.5,iff(close>dR16,-200,0))))))))))))))))),iff(dS1<=close<Pd,0,iff(dS2<=close<dS1,12.5,iff(dS3<=close<dS2,25,iff(dS4<=close<dS3,37.5,iff(dS5<=close<dS4,50,iff(dS6<=close<dS5,62.5,iff(dS7<=close<dS6,75,iff(dS8<=close<dS7,87.5,iff(dS9<=close<dS8,100,iff(dS10<=close<dS9,112.5,iff(dS11<=close<dS10,125,iff(dS12<=close<dS11,137.5,iff(dS13<=close<dS12,150,iff(dS14<=close<dS13,162.5,iff(dS15<=close<dS14,175,iff(dS16<=close<dS15,187.5,iff(close<dS16,200,0)))))))))))))))))))
+
+pivot_result = iff(close<=dR1 and close>=dS1,0,iff(close>Pd,iff(close>dR16,-200,iff(close>dR15,-187.5,iff(close>dR14,-175,iff(close>dR13,-162.5,iff(close>dR12,-150,iff(close>dR11,-137.5,iff(close>dR10,-125,iff(close>dR9,-112.5,iff(close>dR8,-100,iff(close>dR7,-87.5,iff(close>dR6,-75,iff(close>dR5,-62.5,iff(close>dR4,-50,iff(close>dR3,-37.5,iff(close>dR2,-25,iff(close>dR1,-12.5,0)))))))))))))))),iff(close<dS16,200,iff(close<dS15,187.5,iff(close<dS14,175,iff(close<dS13,162.5,iff(close<dS12,150,iff(close<dS11,137.5,iff(close<dS10,125,iff(close<dS9,112.5,iff(close<dS8,100,iff(close<dS7,87.5,iff(close<dS6,75,iff(close<dS5,62.5,iff(close<dS4,50,iff(close<dS3,37.5,iff(close<dS2,25,iff(close<dS1,12.5,0))))))))))))))))))
+
+///////////////////////////////////////RSI////////////////////////////////////////////////////
+
+rsivote1=iff(rsi(close,5)<70 and rsi(close,5)>30,iff(change(rsi(close,5))>0,50,-50),iff(rsi(close,5)>=70,-100,100))
+rsivote2=iff(rsi(close,14)<70 and rsi(close,14)>30,iff(change(rsi(close,14))>0,50,-50),iff(rsi(close,14)>=70,-100,100))
+rsivote3=iff(rsi(close,20)<70 and rsi(close,20)>30,iff(change(rsi(close,20))>0,50,-50),iff(rsi(close,20)>=70,-100,100))
+
+rsi_result = (rsivote1 + rsivote2 + rsivote3)/3
+
+///////////////////////////////////////Stochastic////////////////////////////////////////////////////
+
+stoch1 = sma(stoch(close, high, low, 5), 3)
+stoch2 = sma(stoch(close, high, low, 14), 3)
+stoch3 = sma(stoch(close, high, low, 20), 3)
+
+stochvote1=iff(stoch1<80 and stoch1>20,iff(change(stoch1)>0,50,-50),iff(stoch1>=80,-100,100))
+stochvote2=iff(stoch2<80 and stoch2>20,iff(change(stoch2)>0,50,-50),iff(stoch2>=80,-100,100))
+stochvote3=iff(stoch3<80 and stoch3>20,iff(change(stoch3)>0,50,-50),iff(stoch3>=80,-100,100))
+
+stoch_result = (stochvote1 + stochvote2 + stochvote3)/3
+
+///////////////////////////////////////Stoch RSI////////////////////////////////////////////////////
+
+srk1 = sma(stoch(rsi(close, 5), rsi(close, 5), rsi(close, 5), 5), 3)
+srk2 = sma(stoch(rsi(close, 14), rsi(close, 14), rsi(close, 14), 14), 3)
+srk3 = sma(stoch(rsi(close, 20), rsi(close, 20), rsi(close, 20), 20), 3)
+
+stochrsivote1=iff(srk1<80 and srk1>20,iff(change(srk1)>0,50,-50),iff(srk1>=80,-100,100))
+stochrsivote2=iff(srk2<80 and srk2>20,iff(change(srk2)>0,50,-50),iff(srk2>=80,-100,100))
+stochrsivote3=iff(srk3<80 and srk3>20,iff(change(srk3)>0,50,-50),iff(srk3>=80,-100,100))
+
+stochrsi_result = (stochrsivote1 + stochrsivote2 + stochrsivote3)/3
+
+///////////////////////////////////////williamSon %R////////////////////////////////////////////////////
+
+wprvote1=iff(wpr(5)<-20 and wpr(5)>-80,iff(change(wpr(5))>0,50,-50),iff(wpr(5)>=-20,-100,100))
+wprvote2=iff(wpr(14)<-20 and wpr(14)>-80,iff(change(wpr(14))>0,50,-50),iff(wpr(14)>=-20,-100,100))
+wprvote3=iff(wpr(20)<-20 and wpr(20)>-80,iff(change(wpr(20))>0,50,-50),iff(wpr(20)>=-20,-100,100))
+
+wpr_result = (wprvote1 + wprvote2 + wprvote3)/3
+
+///////////////////////////////////////mfi////////////////////////////////////////////////////
+
+mfivote1=iff(mfi(close,5)<80 and mfi(close,5)>20,iff(change(mfi(close,5))>0,50,-50),iff(mfi(close,5)>=80,-100,100))
+mfivote2=iff(mfi(close,14)<80 and mfi(close,14)>20,iff(change(mfi(close,14))>0,50,-50),iff(mfi(close,14)>=80,-100,100))
+mfivote3=iff(mfi(close,20)<80 and mfi(close,20)>20,iff(change(mfi(close,20))>0,50,-50),iff(mfi(close,20)>=80,-100,100))
+
+mfi_result = (mfivote1 + mfivote2 + mfivote3)/3
+
+
+///////////////////////////////////////HEIKEN ASHI////////////////////////////////////////////////////
+
+data_heikinashi = heikinashi(syminfo.tickerid)
+
+o = security(data_heikinashi, timeframe.period, open)
+h = security(data_heikinashi, timeframe.period, high)
+l = security(data_heikinashi, timeframe.period, low)
+c = security(data_heikinashi, timeframe.period, close)
+
+ha_result = iff(c>o and o==l,100,iff(c<o and o==h,-100,0))
+
+
+/////////////////////////////////////////CandleSticks///////////////////////////////////////////////////////////////
+
+C_DownTrend = true
+C_UpTrend = true
+var trendRule1 = "SMA50"
+var trendRule2 = "SMA50, SMA200"
+var trendRule = input("No detection", "Detect Trend Based On", options=[trendRule1, trendRule2, "No detection"])
+
+if trendRule == trendRule1
+	priceAvg = sma(close, 50)
+	C_DownTrend := close < priceAvg
+	C_UpTrend := close > priceAvg
+
+if trendRule == trendRule2
+	sma200 = sma(close, 200)
+	sma50 = sma(close, 50)
+	C_DownTrend := close < sma50 and sma50 < sma200
+	C_UpTrend := close > sma50 and sma50 > sma200
+
+C_Len = 14 // ema depth for bodyAvg
+C_ShadowPercent = 5.0 // size of shadows
+C_ShadowEqualsPercent = 100.0
+C_DojiBodyPercent = 5.0
+C_Factor = 2.0 // shows the number of times the shadow dominates the candlestick body
+
+C_BodyHi = max(close, open)
+C_BodyLo = min(close, open)
+C_Body = C_BodyHi - C_BodyLo
+C_BodyAvg = ema(C_Body, C_Len)
+C_SmallBody = C_Body < C_BodyAvg
+C_LongBody = C_Body > C_BodyAvg
+C_UpShadow = high - C_BodyHi
+C_DnShadow = C_BodyLo - low
+C_HasUpShadow = C_UpShadow > C_ShadowPercent / 100 * C_Body
+C_HasDnShadow = C_DnShadow > C_ShadowPercent / 100 * C_Body
+C_WhiteBody = open < close
+C_BlackBody = open > close
+C_Range = high-low
+C_IsInsideBar = C_BodyHi[1] > C_BodyHi and C_BodyLo[1] < C_BodyLo
+C_BodyMiddle = C_Body / 2 + C_BodyLo
+C_ShadowEquals = C_UpShadow == C_DnShadow or (abs(C_UpShadow - C_DnShadow) / C_DnShadow * 100) < C_ShadowEqualsPercent and (abs(C_DnShadow - C_UpShadow) / C_UpShadow * 100) < C_ShadowEqualsPercent
+C_IsDojiBody = C_Range > 0 and C_Body <= C_Range * C_DojiBodyPercent / 100
+C_Doji = C_IsDojiBody and C_ShadowEquals
+
+CandleType = input(title = "Pattern Type", defval="Both", options=["Bullish", "Bearish", "Both"])
+
+AbandonedBabyInput = input(title = "Abandoned Baby" ,defval=true) 
+DarkCloudCoverInput = input(title = "Dark Cloud Cover" ,defval=true) 
+DojiInput = input(title = "Doji" ,defval=true) 
+DojiStarInput = input(title = "Doji Star" ,defval=true) 
+DownsideTasukiGapInput = input(title = "Downside Tasuki Gap" ,defval=true) 
+DragonflyDojiInput = input(title = "Dragonfly Doji" ,defval=true) 
+EngulfingInput = input(title = "Engulfing" ,defval=true) 
+EveningDojiStarInput = input(title = "Evening Doji Star" ,defval=true) 
+EveningStarInput = input(title = "Evening Star" ,defval=true) 
+FallingThreeMethodsInput = input(title = "Falling Three Methods" ,defval=true) 
+FallingWindowInput = input(title = "Falling Window" ,defval=true) 
+GravestoneDojiInput = input(title = "Gravestone Doji" ,defval=true) 
+HammerInput = input(title = "Hammer" ,defval=true) 
+HangingManInput = input(title = "Hanging Man" ,defval=true) 
+HaramiCrossInput = input(title = "Harami Cross" ,defval=true) 
+HaramiInput = input(title = "Harami" ,defval=true) 
+InvertedHammerInput = input(title = "Inverted Hammer" ,defval=true) 
+KickingInput = input(title = "Kicking" ,defval=true) 
+LongLowerShadowInput = input(title = "Long Lower Shadow" ,defval=true) 
+LongUpperShadowInput = input(title = "Long Upper Shadow" ,defval=true) 
+MarubozuBlackInput = input(title = "Marubozu Black" ,defval=true) 
+MarubozuWhiteInput = input(title = "Marubozu White" ,defval=true) 
+MorningDojiStarInput = input(title = "Morning Doji Star" ,defval=true) 
+MorningStarInput = input(title = "Morning Star" ,defval=true) 
+OnNeckInput = input(title = "On Neck" ,defval=true) 
+PiercingInput = input(title = "Piercing" ,defval=true) 
+RisingThreeMethodsInput = input(title = "Rising Three Methods" ,defval=true) 
+RisingWindowInput = input(title = "Rising Window" ,defval=true) 
+ShootingStarInput = input(title = "Shooting Star" ,defval=true) 
+SpinningTopBlackInput = input(title = "Spinning Top Black" ,defval=true) 
+SpinningTopWhiteInput = input(title = "Spinning Top White" ,defval=true) 
+ThreeBlackCrowsInput = input(title = "Three Black Crows" ,defval=true) 
+ThreeWhiteSoldiersInput = input(title = "Three White Soldiers" ,defval=true) 
+TriStarInput = input(title = "Tri-Star" ,defval=true) 
+TweezerBottomInput = input(title = "Tweezer Bottom" ,defval=true) 
+TweezerTopInput = input(title = "Tweezer Top" ,defval=true) 
+UpsideTasukiGapInput = input(title = "Upside Tasuki Gap" ,defval=true) 
+
+candle_result = 0
+
+C_OnNeckBearishNumberOfCandles = 2
+C_OnNeckBearish = false
+if C_DownTrend and C_BlackBody[1] and C_LongBody[1] and C_WhiteBody and open < close[1] and C_SmallBody and C_Range!=0 and abs(close-low[1])<=C_BodyAvg*0.05
+	C_OnNeckBearish := true
+if C_OnNeckBearish  and  OnNeckInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_RisingWindowBullishNumberOfCandles = 2
+C_RisingWindowBullish = false
+if C_UpTrend[1] and (C_Range!=0 and C_Range[1]!=0) and low > high[1]
+	C_RisingWindowBullish := true
+if C_RisingWindowBullish  and  RisingWindowInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_FallingWindowBearishNumberOfCandles = 2
+C_FallingWindowBearish = false
+if C_DownTrend[1] and (C_Range!=0 and C_Range[1]!=0) and high < low[1]
+	C_FallingWindowBearish := true
+if C_FallingWindowBearish  and  FallingWindowInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_FallingThreeMethodsBearishNumberOfCandles = 5
+C_FallingThreeMethodsBearish = false
+if C_DownTrend[4] and (C_LongBody[4] and C_BlackBody[4]) and (C_SmallBody[3] and C_WhiteBody[3] and open[3]>low[4] and close[3]<high[4]) and (C_SmallBody[2] and C_WhiteBody[2] and open[2]>low[4] and close[2]<high[4]) and (C_SmallBody[1] and C_WhiteBody[1] and open[1]>low[4] and close[1]<high[4]) and (C_LongBody and C_BlackBody and close<close[4])
+	C_FallingThreeMethodsBearish := true
+if C_FallingThreeMethodsBearish  and  FallingThreeMethodsInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_RisingThreeMethodsBullishNumberOfCandles = 5
+C_RisingThreeMethodsBullish = false
+if C_UpTrend[4] and (C_LongBody[4] and C_WhiteBody[4]) and (C_SmallBody[3] and C_BlackBody[3] and open[3]<high[4] and close[3]>low[4]) and (C_SmallBody[2] and C_BlackBody[2] and open[2]<high[4] and close[2]>low[4]) and (C_SmallBody[1] and C_BlackBody[1] and open[1]<high[4] and close[1]>low[4]) and (C_LongBody and C_WhiteBody and close>close[4])
+	C_RisingThreeMethodsBullish := true
+if C_RisingThreeMethodsBullish  and  RisingThreeMethodsInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_TweezerTopBearishNumberOfCandles = 2
+C_TweezerTopBearish = false
+if C_UpTrend[1] and (not C_IsDojiBody or (C_HasUpShadow and C_HasDnShadow)) and abs(high-high[1]) <= C_BodyAvg*0.05 and C_WhiteBody[1] and C_BlackBody and C_LongBody[1]
+	C_TweezerTopBearish := true
+if C_TweezerTopBearish  and  TweezerTopInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_TweezerBottomBullishNumberOfCandles = 2
+C_TweezerBottomBullish = false
+if C_UpTrend[1] and (not C_IsDojiBody or (C_HasUpShadow and C_HasDnShadow)) and abs(low-low[1]) <= C_BodyAvg*0.05 and C_BlackBody[1] and C_WhiteBody and C_LongBody[1]
+	C_TweezerBottomBullish := true
+if C_TweezerBottomBullish  and  TweezerBottomInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_DarkCloudCoverBearishNumberOfCandles = 2
+C_DarkCloudCoverBearish = false
+if (C_UpTrend[1] and C_WhiteBody[1] and C_LongBody[1]) and (C_BlackBody and open >= high[1] and  close < C_BodyMiddle[1] and close > open[1])
+	C_DarkCloudCoverBearish := true
+if C_DarkCloudCoverBearish  and  DarkCloudCoverInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_DownsideTasukiGapBearishNumberOfCandles = 3
+C_DownsideTasukiGapBearish = false
+if C_LongBody[2] and C_SmallBody[1] and C_DownTrend and C_BlackBody[2] and C_BodyHi[1] < C_BodyLo[2] and C_BlackBody[1] and C_WhiteBody and C_BodyHi <= C_BodyLo[2] and C_BodyHi >= C_BodyHi[1]
+	C_DownsideTasukiGapBearish := true
+if C_DownsideTasukiGapBearish  and  DownsideTasukiGapInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_UpsideTasukiGapBullishNumberOfCandles = 3
+C_UpsideTasukiGapBullish = false
+if C_LongBody[2] and C_SmallBody[1] and C_UpTrend and C_WhiteBody[2] and C_BodyLo[1] > C_BodyHi[2] and C_WhiteBody[1] and C_BlackBody and C_BodyLo >= C_BodyHi[2] and C_BodyLo <= C_BodyLo[1]
+	C_UpsideTasukiGapBullish := true
+if C_UpsideTasukiGapBullish  and  UpsideTasukiGapInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_EveningDojiStarBearishNumberOfCandles = 3
+C_EveningDojiStarBearish = false
+if C_LongBody[2] and C_IsDojiBody[1] and C_LongBody and C_UpTrend and C_WhiteBody[2] and C_BodyLo[1] > C_BodyHi[2] and C_BlackBody and C_BodyLo <= C_BodyMiddle[2] and C_BodyLo > C_BodyLo[2] and C_BodyLo[1] > C_BodyHi
+	C_EveningDojiStarBearish := true
+if C_EveningDojiStarBearish  and  EveningDojiStarInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_DojiStarBearishNumberOfCandles = 2
+C_DojiStarBearish = false
+if C_UpTrend and C_WhiteBody[1] and C_LongBody[1] and C_IsDojiBody and C_BodyLo > C_BodyHi[1]
+	C_DojiStarBearish := true
+if C_DojiStarBearish  and  DojiStarInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_DojiStarBullishNumberOfCandles = 2
+C_DojiStarBullish = false
+if C_DownTrend and C_BlackBody[1] and C_LongBody[1] and C_IsDojiBody and C_BodyHi < C_BodyLo[1]
+	C_DojiStarBullish := true
+if C_DojiStarBullish  and  DojiStarInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_MorningDojiStarBullishNumberOfCandles = 3
+C_MorningDojiStarBullish = false
+if C_LongBody[2] and C_IsDojiBody[1] and C_LongBody and C_DownTrend and C_BlackBody[2] and C_BodyHi[1] < C_BodyLo[2] and C_WhiteBody and C_BodyHi >= C_BodyMiddle[2] and C_BodyHi < C_BodyHi[2] and C_BodyHi[1] < C_BodyLo
+	C_MorningDojiStarBullish := true
+if C_MorningDojiStarBullish  and  MorningDojiStarInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_PiercingBullishNumberOfCandles = 2
+C_PiercingBullish = false
+if (C_DownTrend[1] and C_BlackBody[1] and C_LongBody[1]) and (C_WhiteBody and open <= low[1] and close > C_BodyMiddle[1] and close < open[1])
+	C_PiercingBullish := true
+if C_PiercingBullish  and  PiercingInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_HammerBullishNumberOfCandles = 1
+C_HammerBullish = false
+if C_SmallBody and C_Body > 0 and C_BodyLo > hl2 and C_DnShadow >= C_Factor * C_Body and not C_HasUpShadow
+    if C_DownTrend
+        C_HammerBullish := true
+if C_HammerBullish  and  HammerInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_HangingManBearishNumberOfCandles = 1
+C_HangingManBearish = false
+if C_SmallBody and C_Body > 0 and C_BodyLo > hl2 and C_DnShadow >= C_Factor * C_Body and not C_HasUpShadow
+	if C_UpTrend
+	    C_HangingManBearish := true
+if C_HangingManBearish  and  HangingManInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_ShootingStarBearishNumberOfCandles = 1
+C_ShootingStarBearish = false
+if C_SmallBody and C_Body > 0 and C_BodyHi < hl2 and C_UpShadow >= C_Factor * C_Body and not C_HasDnShadow
+	if C_UpTrend
+	    C_ShootingStarBearish := true
+if C_ShootingStarBearish  and  ShootingStarInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_InvertedHammerBullishNumberOfCandles = 1
+C_InvertedHammerBullish = false
+if C_SmallBody and C_Body > 0 and C_BodyHi < hl2 and C_UpShadow >= C_Factor * C_Body and not C_HasDnShadow
+    if C_DownTrend
+        C_InvertedHammerBullish := true
+if C_InvertedHammerBullish  and  InvertedHammerInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_MorningStarBullishNumberOfCandles = 3
+C_MorningStarBullish = false
+if C_LongBody[2] and C_SmallBody[1] and C_LongBody
+    if C_DownTrend and C_BlackBody[2] and C_BodyHi[1] < C_BodyLo[2] and C_WhiteBody and C_BodyHi >= C_BodyMiddle[2] and C_BodyHi < C_BodyHi[2] and C_BodyHi[1] < C_BodyLo
+        C_MorningStarBullish := true
+if C_MorningStarBullish  and  MorningStarInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_EveningStarBearishNumberOfCandles = 3
+C_EveningStarBearish = false
+if C_LongBody[2] and C_SmallBody[1] and C_LongBody
+    if C_UpTrend and C_WhiteBody[2] and C_BodyLo[1] > C_BodyHi[2] and C_BlackBody and C_BodyLo <= C_BodyMiddle[2] and C_BodyLo > C_BodyLo[2] and C_BodyLo[1] > C_BodyHi
+        C_EveningStarBearish := true
+if C_EveningStarBearish  and  EveningStarInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_MarubozuWhiteBullishNumberOfCandles = 1
+C_MarubozuShadowPercentWhite = 5.0
+C_MarubozuWhiteBullish = C_WhiteBody and C_LongBody and C_UpShadow <= C_MarubozuShadowPercentWhite/100*C_Body and C_DnShadow <= C_MarubozuShadowPercentWhite/100*C_Body and C_WhiteBody
+if C_MarubozuWhiteBullish  and  MarubozuWhiteInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_MarubozuBlackBearishNumberOfCandles = 1
+C_MarubozuShadowPercentBearish = 5.0
+C_MarubozuBlackBearish = C_BlackBody and C_LongBody and C_UpShadow <= C_MarubozuShadowPercentBearish/100*C_Body and C_DnShadow <= C_MarubozuShadowPercentBearish/100*C_Body and C_BlackBody
+if C_MarubozuBlackBearish  and  MarubozuBlackInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_DojiNumberOfCandles = 1
+C_DragonflyDoji = C_IsDojiBody and C_UpShadow <= C_Body
+C_GravestoneDojiOne = C_IsDojiBody and C_DnShadow <= C_Body
+if C_Doji and not C_DragonflyDoji and not C_GravestoneDojiOne and DojiInput
+	candle_result := 000
+
+C_GravestoneDojiBearishNumberOfCandles = 1
+C_GravestoneDojiBearish = C_IsDojiBody and C_DnShadow <= C_Body
+if C_GravestoneDojiBearish  and  GravestoneDojiInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_DragonflyDojiBullishNumberOfCandles = 1
+C_DragonflyDojiBullish = C_IsDojiBody and C_UpShadow <= C_Body
+if C_DragonflyDojiBullish  and  DragonflyDojiInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_HaramiCrossBullishNumberOfCandles = 2
+C_HaramiCrossBullish = C_LongBody[1] and C_BlackBody[1] and C_DownTrend[1] and C_IsDojiBody and high <= C_BodyHi[1] and low >= C_BodyLo[1]
+if C_HaramiCrossBullish  and  HaramiCrossInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_HaramiCrossBearishNumberOfCandles = 2
+C_HaramiCrossBearish = C_LongBody[1] and C_WhiteBody[1] and C_UpTrend[1] and C_IsDojiBody and high <= C_BodyHi[1] and low >= C_BodyLo[1]
+if C_HaramiCrossBearish  and  HaramiCrossInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_HaramiBullishNumberOfCandles = 2
+C_HaramiBullish = C_LongBody[1] and C_BlackBody[1] and C_DownTrend[1] and C_WhiteBody and C_SmallBody and high <= C_BodyHi[1] and low >= C_BodyLo[1]
+if C_HaramiBullish  and  HaramiInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_HaramiBearishNumberOfCandles = 2
+C_HaramiBearish = C_LongBody[1] and C_WhiteBody[1] and C_UpTrend[1] and C_BlackBody and C_SmallBody and high <= C_BodyHi[1] and low >= C_BodyLo[1]
+if C_HaramiBearish  and  HaramiInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_LongLowerShadowBullishNumberOfCandles = 1
+C_LongLowerShadowPercent = 75.0
+C_LongLowerShadowBullish = C_DnShadow > C_Range/100*C_LongLowerShadowPercent
+if C_LongLowerShadowBullish  and  LongLowerShadowInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_LongUpperShadowBearishNumberOfCandles = 1
+C_LongShadowPercent = 75.0
+C_LongUpperShadowBearish = C_UpShadow > C_Range/100*C_LongShadowPercent
+if C_LongUpperShadowBearish  and  LongUpperShadowInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_SpinningTopWhiteNumberOfCandles = 1
+C_SpinningTopWhitePercent = 34.0
+C_IsSpinningTopWhite = C_DnShadow >= C_Range / 100 * C_SpinningTopWhitePercent and C_UpShadow >= C_Range / 100 * C_SpinningTopWhitePercent and not C_IsDojiBody
+C_SpinningTopWhite = C_IsSpinningTopWhite and C_WhiteBody
+if C_SpinningTopWhite and SpinningTopWhiteInput
+	candle_result := 000
+
+C_SpinningTopBlackNumberOfCandles = 1
+C_SpinningTopBlackPercent = 34.0
+C_IsSpinningTop = C_DnShadow >= C_Range / 100 * C_SpinningTopBlackPercent and C_UpShadow >= C_Range / 100 * C_SpinningTopBlackPercent and not C_IsDojiBody
+C_SpinningTopBlack = C_IsSpinningTop and C_BlackBody
+if C_SpinningTopBlack and SpinningTopBlackInput
+	candle_result := 000
+
+C_ThreeWhiteSoldiersBullishNumberOfCandles = 3
+C_3WSld_ShadowPercent = 5.0
+C_3WSld_HaveNotUpShadow = C_Range * C_3WSld_ShadowPercent / 100 > C_UpShadow
+C_ThreeWhiteSoldiersBullish = false
+if C_LongBody and C_LongBody[1] and C_LongBody[2]
+    if C_WhiteBody and C_WhiteBody[1] and C_WhiteBody[2]
+        C_ThreeWhiteSoldiersBullish := close > close[1] and close[1] > close[2] and open < close[1] and open > open[1] and open[1] < close[2] and open[1] > open[2] and C_3WSld_HaveNotUpShadow and C_3WSld_HaveNotUpShadow[1] and C_3WSld_HaveNotUpShadow[2]
+if C_ThreeWhiteSoldiersBullish  and  ThreeWhiteSoldiersInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_ThreeBlackCrowsBearishNumberOfCandles = 3
+C_3BCrw_ShadowPercent = 5.0
+C_3BCrw_HaveNotDnShadow = C_Range * C_3BCrw_ShadowPercent / 100 > C_DnShadow
+C_ThreeBlackCrowsBearish = false
+if C_LongBody and C_LongBody[1] and C_LongBody[2]
+    if C_BlackBody and C_BlackBody[1] and C_BlackBody[2]
+        C_ThreeBlackCrowsBearish := close < close[1] and close[1] < close[2] and open > close[1] and open < open[1] and open[1] > close[2] and open[1] < open[2] and C_3BCrw_HaveNotDnShadow and C_3BCrw_HaveNotDnShadow[1] and C_3BCrw_HaveNotDnShadow[2]
+if C_ThreeBlackCrowsBearish  and  ThreeBlackCrowsInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_EngulfingBullishNumberOfCandles = 2
+C_EngulfingBullish = C_DownTrend and C_WhiteBody and C_LongBody and C_BlackBody[1] and C_SmallBody[1] and close >= open[1] and open <= close[1] and ( close > open[1] or open < close[1] )
+if C_EngulfingBullish  and  EngulfingInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_EngulfingBearishNumberOfCandles = 2
+C_EngulfingBearish = C_UpTrend and C_BlackBody and C_LongBody and C_WhiteBody[1] and C_SmallBody[1] and close <= open[1] and open >= close[1] and ( close < open[1] or open > close[1] )
+if C_EngulfingBearish  and  EngulfingInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_AbandonedBabyBullishNumberOfCandles = 3
+C_AbandonedBabyBullish = C_DownTrend[2] and C_BlackBody[2] and C_IsDojiBody[1] and low[2] > high[1] and C_WhiteBody and high[1] < low
+if C_AbandonedBabyBullish  and  AbandonedBabyInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_AbandonedBabyBearishNumberOfCandles = 3
+C_AbandonedBabyBearish = C_UpTrend[2] and C_WhiteBody[2] and C_IsDojiBody[1] and high[2] < low[1] and C_BlackBody and low[1] > high
+if C_AbandonedBabyBearish  and  AbandonedBabyInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_TriStarBullishNumberOfCandles = 3
+C_3DojisBullish = C_Doji[2] and C_Doji[1] and C_Doji
+C_BodyGapUpBullish = C_BodyHi[1] < C_BodyLo
+C_BodyGapDnBullish = C_BodyLo[1] > C_BodyHi
+C_TriStarBullish = C_3DojisBullish and C_DownTrend[2] and C_BodyGapDnBullish[1] and C_BodyGapUpBullish
+if C_TriStarBullish  and  TriStarInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_TriStarBearishNumberOfCandles = 3
+C_3Dojis = C_Doji[2] and C_Doji[1] and C_Doji
+C_BodyGapUp = C_BodyHi[1] < C_BodyLo
+C_BodyGapDn = C_BodyLo[1] > C_BodyHi
+C_TriStarBearish = C_3Dojis and C_UpTrend[2] and C_BodyGapUp[1] and C_BodyGapDn
+if C_TriStarBearish  and  TriStarInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+C_KickingBullishNumberOfCandles = 2
+C_MarubozuShadowPercent = 5.0
+C_Marubozu = C_LongBody and C_UpShadow <= C_MarubozuShadowPercent/100*C_Body and C_DnShadow <= C_MarubozuShadowPercent/100*C_Body
+C_MarubozuWhiteBullishKicking = C_Marubozu and C_WhiteBody
+C_MarubozuBlackBullish = C_Marubozu and C_BlackBody
+C_KickingBullish = C_MarubozuBlackBullish[1] and C_MarubozuWhiteBullishKicking and high[1] < low
+if C_KickingBullish  and  KickingInput and (("Bullish" == CandleType) or CandleType == "Both")
+	candle_result := 100
+
+C_KickingBearishNumberOfCandles = 2
+C_MarubozuBullishShadowPercent = 5.0
+C_MarubozuBearishKicking = C_LongBody and C_UpShadow <= C_MarubozuBullishShadowPercent/100*C_Body and C_DnShadow <= C_MarubozuBullishShadowPercent/100*C_Body
+C_MarubozuWhiteBearish = C_MarubozuBearishKicking and C_WhiteBody
+C_MarubozuBlackBearishKicking = C_MarubozuBearishKicking and C_BlackBody
+C_KickingBearish = C_MarubozuWhiteBearish[1] and C_MarubozuBlackBearishKicking and low[1] > high
+if C_KickingBearish  and  KickingInput and (("Bearish" == CandleType) or CandleType == "Both")
+	candle_result := -100
+
+//Candlestick results
+//int candle_final_result = 0
+//candle_add = candle_data_1 + candle_data_2 + candle_data_3 + candle_data_4 + candle_data_5 + candle_data_6 + candle_data_7 + candle_data_8 + candle_data_9 + candle_data_10 + candle_data_11 + candle_data_12 + candle_data_13 + candle_data_14 + candle_data_15 + candle_data_16 + candle_data_17 + candle_data_18 + candle_data_19 + candle_data_20 + candle_data_21 + candle_data_22 + candle_data_23 + candle_data_24 + candle_data_25 + candle_data_26 + candle_data_27 + candle_data_28 + candle_data_29 + candle_data_30 + candle_data_31 + candle_data_32 + candle_data_33 + candle_data_34 + candle_data_35 + candle_data_36 + candle_data_37 + candle_data_38 + candle_data_39 + candle_data_40 + candle_data_41 + candle_data_42 + candle_data_43 + candle_data_44
+//candle_result_perv = candle_result[1]
+//candle_final_result = iff(candle_result == 0,candle_result[1],iff(candle_result == 100,100,-100))
+candle_final_result = if (candle_result == 100)
+    100
+else if (candle_result == -100)
+    -100
+else
+    if (candle_result[1] == 100)
+        100
+    else if (candle_result[1] == -100)
+        -100
+    else
+        if (candle_result[2] == 100)
+            100
+        else if (candle_result[2] == -100)
+            -100
+        else
+            if (candle_result[3] == 100)
+                100
+            else if (candle_result[3] == -100)
+                -100
+            else
+                if (candle_result[4] == 100)
+                    100
+                else if (candle_result[4] == -100)
+                    -100
+                else
+                    if (candle_result[5] == 100)
+                        100
+                    else if (candle_result[5] == -100)
+                        -100
+                    else
+                        if (candle_result[6] == 100)
+                            100
+                        else if (candle_result[6] == -100)
+                            -100
+                        else
+                            if (candle_result[7] == 100)
+                                100
+                            else if (candle_result[7] == -100)
+                                -100
+                            else
+                                if (candle_result[8] == 100)
+                                    100
+                                else if (candle_result[8] == -100)
+                                    -100
+                                else
+                                    if (candle_result[9] == 100)
+                                        100
+                                    else if (candle_result[9] == -100)
+                                        -100
+                                    else
+                                        if (candle_result[10] == 100)
+                                            100
+                                        else if (candle_result[10] == -100)
+                                            -100
+                                        else
+                                            if (candle_result[11] == 100)
+                                                100
+                                            else if (candle_result[11] == -100)
+                                                -100
+                                            else
+                                                if (candle_result[12] == 100)
+                                                    100
+                                                else if (candle_result[12] == -100)
+                                                    -100
+                                                else
+                                                    if (candle_result[13] == 100)
+                                                        100
+                                                    else if (candle_result[13] == -100)
+                                                        -100
+                                                    else
+                                                        if (candle_result[14] == 100)
+                                                            100
+                                                        else if (candle_result[14] == -100)
+                                                            -100
+                                                        else
+                                                            if (candle_result[15] == 100)
+                                                                100
+                                                            else if (candle_result[15] == -100)
+                                                                -100
+                                                            else
+                                                                if (candle_result[16] == 100)
+                                                                    100
+                                                                else if (candle_result[16] == -100)
+                                                                    -100
+                                                                else
+                                                                    if (candle_result[17] == 100)
+                                                                        100
+                                                                    else if (candle_result[17] == -100)
+                                                                        -100
+                                                                    else
+                                                                        if (candle_result[18] == 100)
+                                                                            100
+                                                                        else if (candle_result[18] == -100)
+                                                                            -100
+                                                                        else
+                                                                            if (candle_result[19] == 100)
+                                                                                100
+                                                                            else if (candle_result[19] == -100)
+                                                                                -100
+                                                                            else
+                                                                                if (candle_result[20] == 100)
+                                                                                    100
+                                                                                else if (candle_result[20] == -100)
+                                                                                    -100
+                                                                                else
+                                                                                    0
+///////////////////////////////////////FINAL RESULT/////////////////////////////////////////////////////
+
+final_result = volume==na?((cpr_result)*2 + pivot_result)*2 + (ha_result + candle_final_result)*3 + (rsi_result + stoch_result + stochrsi_result + wpr_result + mfi_result):(vwap_result + cpr_result + pivot_result)*2 + (ha_result + candle_final_result)*3 + (rsi_result + stoch_result + stochrsi_result + wpr_result + mfi_result)
+
+//colvalue = iff(finalverdict>=5,10,iff(finalverdict<=-5,9.9,9.8))
+
+//plot(colvalue, color=colvalue==10?color.blue:colvalue==9.9?color.red:color.black, style=plot.style_columns)
+
+plot(final_result,color=color.white,style=plot.style_line)
+//plot(candle_result,color=color.yellow,style=plot.style_line)
+
+plot(0,color=color.blue,style=plot.style_line)
